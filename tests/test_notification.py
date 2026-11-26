@@ -822,6 +822,36 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         self.assertNotIn("Hold | Score 72", out)
 
     @mock.patch("src.notification.get_config")
+    def test_brief_links_to_current_actions_run(self, mock_get_config):
+        result = AnalysisResult(
+            code="600900",
+            name="长江电力",
+            sentiment_score=65,
+            trend_prediction="震荡",
+            operation_advice="观望",
+            analysis_summary="等待成交量确认",
+        )
+        runner_env = {
+            "GITHUB_ACTIONS": "true",
+            "GITHUB_SERVER_URL": "https://github.example",
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_RUN_ID": "42",
+        }
+        for renderer_enabled in (False, True):
+            with self.subTest(renderer_enabled=renderer_enabled):
+                mock_get_config.return_value = _make_config(
+                    report_renderer_enabled=renderer_enabled
+                )
+                service = NotificationService()
+                with mock.patch.dict("os.environ", runner_env):
+                    report = service.generate_brief_report([result])
+                self.assertIn("等待成交量确认", report)
+                self.assertIn(
+                    "[下载完整报告](https://github.example/owner/repo/actions/runs/42#artifacts)",
+                    report,
+                )
+
+    @mock.patch("src.notification.get_config")
     def test_generate_aggregate_report_routes_by_report_type(self, mock_get_config: mock.MagicMock):
         mock_get_config.return_value = _make_config()
         service = NotificationService()

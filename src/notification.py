@@ -17,6 +17,7 @@ A股自选股智能分析系统 - 通知层
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -1910,6 +1911,14 @@ class NotificationService(
             report_date = datetime.now().strftime('%Y-%m-%d')
         report_language = self._get_report_language(results)
         labels = get_report_labels(report_language)
+        report_link = ""
+        if results and os.getenv("GITHUB_ACTIONS") == "true":
+            server = os.getenv("GITHUB_SERVER_URL")
+            repository = os.getenv("GITHUB_REPOSITORY")
+            run_id = os.getenv("GITHUB_RUN_ID")
+            if server and repository and run_id:
+                label = "Download full report" if report_language == "en" else "下载完整报告"
+                report_link = f"\n\n[{label}]({server}/{repository}/actions/runs/{run_id}#artifacts)"
         config = get_config()
         if getattr(config, 'report_renderer_enabled', False) and results:
             from src.services.report_renderer import render
@@ -1921,7 +1930,7 @@ class NotificationService(
                 extra_context={"report_language": report_language},
             )
             if out:
-                return out
+                return out.rstrip() + report_link if report_link else out
         # Fallback: brief summary from dashboard report
         if not results:
             return f"# {report_date} {labels['brief_title']}\n\n{labels['no_results']}"
@@ -1954,7 +1963,7 @@ class NotificationService(
         models = self._collect_models_used(results)
         if models:
             lines.append(f"*{labels['analysis_model_label']}: {', '.join(models)}*")
-        return "\n".join(lines)
+        return "\n".join(lines) + report_link
 
     def generate_single_stock_report(self, result: AnalysisResult) -> str:
         """

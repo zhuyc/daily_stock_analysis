@@ -3741,7 +3741,9 @@ class StockAnalysisPipeline:
         self._last_local_report_error = None
         report: Optional[str] = None
         try:
-            report = self._generate_aggregate_report(results, report_type)
+            # Preserve the full dashboard for download when the push is a brief.
+            archive_type = ReportType.FULL if report_type == ReportType.BRIEF else report_type
+            report = self._generate_aggregate_report(results, archive_type)
         except Exception as e:
             self._last_local_report_error = str(e)
             logger.error("生成本地报告内容失败: %s", e)

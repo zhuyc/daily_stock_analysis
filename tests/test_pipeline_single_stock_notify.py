@@ -260,6 +260,22 @@ class TestPipelineSingleStockNotify(unittest.TestCase):
         pipeline.notifier.save_report_to_file.assert_not_called()
         pipeline.notifier.send.assert_not_called()
 
+    def test_brief_notification_archives_full_dashboard(self):
+        pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
+        pipeline.notifier = MagicMock()
+        pipeline.notifier.generate_aggregate_report.return_value = "full dashboard"
+        pipeline.notifier.save_report_to_file.return_value = "reports/dashboard.md"
+        results = [_make_result("600900")]
+
+        self.assertEqual(
+            pipeline._save_local_report(results, ReportType.BRIEF),
+            "reports/dashboard.md",
+        )
+        pipeline.notifier.generate_aggregate_report.assert_called_once_with(
+            results, ReportType.FULL
+        )
+        pipeline.notifier.save_report_to_file.assert_called_once_with("full dashboard")
+
     def test_save_local_report_falls_back_when_notifier_save_fails(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
